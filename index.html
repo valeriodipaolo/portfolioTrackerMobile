@@ -127,7 +127,7 @@ select{font:inherit;font-size:16px;padding:9px;border:1px solid var(--line);bord
 </div>
 <div class="card"><h2>Composizione</h2><div class="seg" id="cseg" style="margin-top:8px"></div><div id="comp"></div></div>
 <div class="card">
-<div class="ph"><h2 id="hdr">Posizioni</h2></div><div class="phb"><button class="chip sm" id="lay">Vista: elenco</button><button class="chip sm" id="srt">Ordine: manuale</button><button class="chip sm" id="reo">Riordina</button><button class="chip sm" id="ngr" hidden>+ Nuovo gruppo</button><button class="chip sm" id="tgtb">Target price ›</button></div>
+<div class="ph"><h2 id="hdr">Posizioni</h2></div><div class="phb"><button class="chip sm" id="lay">Vista: elenco</button><button class="chip sm" id="srt">Ordine: manuale</button><button class="chip sm" id="reo">Riordina</button><button class="chip sm" id="ngr" hidden>+ Nuovo gruppo</button></div>
 <div id="list"></div>
 <button class="btn add2" id="addb">+ Aggiungi posizione</button>
 </div>
@@ -602,18 +602,18 @@ function trender(){
  var sec=function(k,ti,nt){var a=G[k];return'<div class="tg-h"><h3>'+ti+'</h3><small>'+a.length+'</small></div>'+(a.length?a.map(row).join(""):'<p class="note" style="margin:4px 0">'+nt+'</p>')};
  $("tlist").innerHTML=L.length?sec("n","Senza target","Tutti i titoli hanno un target.")+sec("a","Prezzo sopra il target","Nessun titolo sopra il target.")+sec("b","Prezzo sotto il target","Nessun titolo sotto il target."):'<p class="note">Nessun titolo in questa vista.</p>'}
 function openT(){openL("tgtv");trender();$("tgtv").scrollTop=0}
-$("tgtb").onclick=openT;$("tback").onclick=function(){closeL("tgtv")};
+$("tback").onclick=function(){closeL("tgtv")};
 $("tlist").addEventListener("change",function(e){var el=e.target;if(el.tagName!=="INPUT")return;var s=el.getAttribute("data-s"),v=el.value.trim();
  if(v===""){delete state.tgt[s]}else{var n=num(v);if(!(n>0)){el.value=state.tgt[s]?fmt(state.tgt[s],2):"";return}state.tgt[s]=Math.round(n*1e4)/1e4}
  save();trender();if(!$("detv").hidden&&dv.s===s){dv.k="";renderDetail()}});
 $("tlist").addEventListener("keydown",function(e){if(e.key==="Enter"&&e.target.tagName==="INPUT")e.target.blur()});
 $("tlist").addEventListener("click",function(e){var n=e.target.closest(".nm");if(n)openDetail(n.getAttribute("data-o"))});
-// swipe: dito verso destra nella schermata principale apre i target; verso sinistra nei target torna indietro
+// swipe: dito verso sinistra nella schermata principale apre i target; verso destra nei target torna indietro
 var SWL=[];
 (function(){var sx=0,sy=0,st=0,ok=false,done=false,g=null;
  function lg(e){if(!g)return;g.ev[e]=(g.ev[e]||0)+1}
  function fin(why){if(g){g.end=why+(done?" (SWIPE RICONOSCIUTO)":"");SWL.unshift(g);SWL.length=Math.min(SWL.length,6);g=null}}
- function go(dx){if(done)return;done=true;ok=false;var onT=!$("tgtv").hidden;if(!onT&&dx>0)openT();else if(onT&&dx<0)closeL("tgtv")}
+ function go(dx){if(done)return;done=true;ok=false;var onT=!$("tgtv").hidden;if(!onT&&dx<0)openT();else if(onT&&dx>0)closeL("tgtv")}
  function bad(el){return !!(el&&el.closest&&el.closest("input,select,textarea,.seg,svg[role=img],.row"))}
  function start(x,y,el){if(g&&g.ev.touchstart&&el)return;var w=window.innerWidth,top=!$("addv").hidden||!$("detv").hidden,b=bad(el);done=false;ok=!top&&x>4&&x<w-4&&!b;sx=x;sy=y;st=Date.now();
   g={x:Math.round(x),y:Math.round(y),w:w,el:(el&&el.tagName||"?")+(el&&el.className&&el.className.baseVal===undefined&&el.className?"."+String(el.className).split(" ")[0]:""),ok:ok,why:ok?"":(top?"schermata sopra":b?"elemento escluso":"bordo"),ev:{},mx:0,my:0}}
