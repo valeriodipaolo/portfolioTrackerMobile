@@ -609,20 +609,25 @@ $("tlist").addEventListener("change",function(e){var el=e.target;if(el.tagName!=
 $("tlist").addEventListener("keydown",function(e){if(e.key==="Enter"&&e.target.tagName==="INPUT")e.target.blur()});
 $("tlist").addEventListener("click",function(e){var n=e.target.closest(".nm");if(n)openDetail(n.getAttribute("data-o"))});
 // swipe: dito verso destra nella schermata principale apre i target; verso sinistra nei target torna indietro
-(function(){var sx=0,sy=0,st=0,ok=false,done=false;
+var SWL=[];
+(function(){var sx=0,sy=0,st=0,ok=false,done=false,g=null;
+ function lg(e){if(!g)return;g.ev[e]=(g.ev[e]||0)+1}
+ function fin(why){if(g){g.end=why+(done?" (SWIPE RICONOSCIUTO)":"");SWL.unshift(g);SWL.length=Math.min(SWL.length,6);g=null}}
  function go(dx){if(done)return;done=true;ok=false;var onT=!$("tgtv").hidden;if(!onT&&dx>0)openT();else if(onT&&dx<0)closeL("tgtv")}
  function bad(el){return !!(el&&el.closest&&el.closest("input,select,textarea,.seg,svg[role=img],.row"))}
- function start(x,y,el){var w=window.innerWidth,top=!$("addv").hidden||!$("detv").hidden;done=false;ok=!top&&x>10&&x<w-10&&!bad(el);sx=x;sy=y;st=Date.now()}
- function move(x,y,fin){if(!ok||done)return;var dx=x-sx,dy=y-sy;
-  if(Math.abs(dy)>50&&Math.abs(dy)>Math.abs(dx)){ok=false;return}
-  if(Math.abs(dx)>=(fin?50:70)&&Math.abs(dx)>=1.3*Math.abs(dy)&&Date.now()-st<1500)go(dx)}
- document.addEventListener("touchstart",function(e){if(e.touches.length!==1){ok=false;return}start(e.touches[0].clientX,e.touches[0].clientY,e.target)},{passive:true});
- document.addEventListener("touchmove",function(e){if(e.touches[0])move(e.touches[0].clientX,e.touches[0].clientY,false)},{passive:true});
- document.addEventListener("touchend",function(e){var t=e.changedTouches[0];if(t)move(t.clientX,t.clientY,true);ok=false},{passive:true});
- document.addEventListener("pointerdown",function(e){if(e.pointerType==="touch"&&e.isPrimary)start(e.clientX,e.clientY,e.target)},{passive:true});
- document.addEventListener("pointermove",function(e){if(e.pointerType==="touch"&&e.isPrimary)move(e.clientX,e.clientY,false)},{passive:true});
- document.addEventListener("pointerup",function(e){if(e.pointerType==="touch"&&e.isPrimary)move(e.clientX,e.clientY,true);ok=false},{passive:true});
- document.addEventListener("touchcancel",function(){ok=false},{passive:true})})();
+ function start(x,y,el){if(g&&g.ev.touchstart&&el)return;var w=window.innerWidth,top=!$("addv").hidden||!$("detv").hidden,b=bad(el);done=false;ok=!top&&x>4&&x<w-4&&!b;sx=x;sy=y;st=Date.now();
+  g={x:Math.round(x),y:Math.round(y),w:w,el:(el&&el.tagName||"?")+(el&&el.className&&el.className.baseVal===undefined&&el.className?"."+String(el.className).split(" ")[0]:""),ok:ok,why:ok?"":(top?"schermata sopra":b?"elemento escluso":"bordo"),ev:{},mx:0,my:0}}
+ function move(x,y,f){if(g){g.mx=Math.max(g.mx,Math.abs(x-sx));g.my=Math.max(g.my,Math.abs(y-sy))}if(!ok||done)return;var dx=x-sx,dy=y-sy;
+  if(Math.abs(dy)>50&&Math.abs(dy)>Math.abs(dx)){ok=false;if(g)g.why="troppo verticale";return}
+  if(Math.abs(dx)>=(f?50:70)&&Math.abs(dx)>=1.3*Math.abs(dy)&&Date.now()-st<1500)go(dx)}
+ document.addEventListener("touchstart",function(e){if(e.touches.length!==1){ok=false;return}g=null;start(e.touches[0].clientX,e.touches[0].clientY,e.target);lg("touchstart")},{passive:true});
+ document.addEventListener("touchmove",function(e){lg("touchmove");if(e.touches[0])move(e.touches[0].clientX,e.touches[0].clientY,false)},{passive:true});
+ document.addEventListener("touchend",function(e){lg("touchend");var t=e.changedTouches[0];if(t)move(t.clientX,t.clientY,true);ok=false;fin("touchend")},{passive:true});
+ document.addEventListener("touchcancel",function(){lg("touchcancel");ok=false;fin("touchcancel")},{passive:true});
+ document.addEventListener("pointerdown",function(e){if(e.pointerType==="touch"&&e.isPrimary){if(!g)start(e.clientX,e.clientY,e.target);lg("pointerdown")}},{passive:true});
+ document.addEventListener("pointermove",function(e){if(e.pointerType==="touch"&&e.isPrimary){lg("pointermove");move(e.clientX,e.clientY,false)}},{passive:true});
+ document.addEventListener("pointerup",function(e){if(e.pointerType==="touch"&&e.isPrimary){lg("pointerup");move(e.clientX,e.clientY,true);ok=false}},{passive:true});
+ document.addEventListener("pointercancel",function(e){if(e.pointerType==="touch"&&e.isPrimary){lg("pointercancel")}},{passive:true})})();
 function openDetail(s){dv.s=s;dv.k="";openL("detv");renderDetail()}
 $("list").onclick=function(e){
  var gb=e.target.closest(".gb");
@@ -890,6 +895,7 @@ $("exp").onclick=function(){
 $("diagb").onclick=function(){var p=$("diagp");if(!p.hidden){p.hidden=true;return}
  var L=["Ora: "+new Date().toISOString()+" (locale "+today()+")","Periodo: "+state.pd+" · ultime date asse: "+AXD.slice(-3).join(", ")];
  Object.keys(DG).forEach(function(k){var d=DG[k],w=DW[k];L.push("",k+(d.cc?" ["+d.cc+"]":""),"  barre: "+d.b.join(" | "),"  prezzo: "+d.last+(d.t?" · ora ultimo scambio: "+new Date(d.t*1000).toISOString():""));if(w)L.push("  finestra 1G: da "+w.s+" a "+w.e+" (ultima seduta "+w.ld+")")});
+ L.push("","Ultimi gesti (swipe): "+(SWL.length?"":"nessun tocco registrato"));SWL.forEach(function(q){L.push("  da x="+q.x+"/"+q.w+" y="+q.y+" su "+q.el+" · partito: "+(q.ok?"sì":"no ("+q.why+")")+" · spostamento max "+Math.round(q.mx)+"×"+Math.round(q.my)+" px · eventi "+JSON.stringify(q.ev)+" · fine: "+q.end)});
  L.push("","SEC: "+(SECERR?"ultimo errore: "+SECERR:"nessun errore"));p.textContent=L.join("\n");p.hidden=false;p.scrollIntoView()};
 $("impb").onclick=function(){$("imp").click()};
 $("imp").onchange=function(){var f=this.files[0];this.value="";if(!f)return;var rd=new FileReader();rd.onload=function(){var x=parseCsv(String(rd.result));
