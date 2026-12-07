@@ -113,6 +113,7 @@ select{font:inherit;font-size:16px;padding:9px;border:1px solid var(--line);bord
 </head>
 <body>
 <main>
+<div class="ov nd" id="nodata" hidden style="z-index:40"><h2>Dati non disponibili</h2><p class="note" id="ndm">Non riesco a scaricare i prezzi da Yahoo Finance.</p><p class="note" id="nde"></p><button class="btn" id="ndr" type="button">Riprova ora</button><p class="note" style="margin-top:14px">Riprovo in automatico ogni 15 secondi. Non mostro mai prezzi simulati.</p></div>
 <header><h1>Il mio portafoglio</h1><span class="badge" id="bdg">Caricamento…</span></header>
 <div class="row" id="bms" role="group" aria-label="Benchmark"></div>
 <div class="seg ei" id="pds" role="group" aria-label="Periodo" style="margin-top:8px"></div><div id="pdc" hidden style="display:flex;gap:8px;align-items:center;margin:8px 0"><label style="margin:0">Da <input type="date" id="pdf"></label><label style="margin:0">A <input type="date" id="pdt"></label></div>
@@ -908,11 +909,13 @@ $("imp").onchange=function(){var f=this.files[0];this.value="";if(!f)return;var 
  var fin=function(){save();refresh();toast("Importate "+x.rows.length+" operazioni",old)};
  if(!REAL){fin();return}
  loadAll().then(fin).catch(function(){state.lots=old;agg();alert("Importazione annullata: un ticker del file non è stato trovato su Yahoo.")})};rd.readAsText(f)};
-function bdg(){document.getElementById("bdg").textContent=REAL?"Yahoo · ritardo ~15 min":"Dati non disponibili · riprovo…";}
-function tick(){loadAll().then(function(){bdg();refresh()}).catch(function(){bdg()})}
-loadAll().catch(function(){REAL=false}).then(function(){bdg();draw();
- setInterval(function(){if(REAL)tick();else if(!state.pos.length)render()},60000);
+var LASTERR="",TRIED=false;
+function bdg(){document.getElementById("bdg").textContent=REAL?"Yahoo · ritardo ~15 min":(TRIED?"Dati non disponibili":"Caricamento…");var nd=$("nodata");if(nd){var show=!REAL&&TRIED;if(nd.hidden===show){nd.hidden=!show}$("nde").textContent=show&&LASTERR?"Richiesta fallita per: "+LASTERR:""}}
+function tick(){var was=REAL;loadAll().then(function(){LASTERR="";bdg();if(was)refresh();else draw()}).catch(function(e){LASTERR=String(e&&e.message||e);bdg()})}
+loadAll().catch(function(e){REAL=false;LASTERR=String(e&&e.message||e)}).then(function(){TRIED=true;bdg();if(REAL)draw();
+ setInterval(function(){if(REAL)tick()},60000);
  setInterval(function(){if(!REAL)tick()},15000);
+ $("ndr").onclick=function(){$("ndm").textContent="Riprovo…";tick();setTimeout(function(){$("ndm").textContent="Non riesco a scaricare i prezzi da Yahoo Finance."},1500)};
  document.addEventListener("visibilitychange",function(){if(!document.hidden&&!REAL)tick()});window.addEventListener("online",function(){if(!REAL)tick()})});
 </script>
 </body>
