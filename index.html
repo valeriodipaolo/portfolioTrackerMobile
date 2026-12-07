@@ -270,6 +270,7 @@ function yf(sym){
   var x=j.chart.result[0],q=x.indicators.quote[0].close,ad=(x.indicators.adjclose&&x.indicators.adjclose[0].adjclose)||q,c={},a={};
   x.timestamp.forEach(function(t,i){if(q[i]==null)return;var d=new Date(t*1000).toISOString().slice(0,10);c[d]=q[i];a[d]=ad[i]==null?q[i]:ad[i]});
   return{c:c,a:a,last:x.meta.regularMarketPrice,cur:x.meta.currency,nm:x.meta.longName||x.meta.shortName||"",mk:mkm(x.meta)}})}
+function yfr(sym,n){return yf(sym).catch(function(e){return n>0?new Promise(function(r){setTimeout(r,900)}).then(function(){return yfr(sym,n-1)}):Promise.reject(e)})}
 function yfi(sym){
  return fetch("https://query1.finance.yahoo.com/v8/finance/chart/"+encodeURIComponent(sym)+"?range=1d&interval=5m",{headers:{"User-Agent":"Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/124 Mobile Safari/537.36"}}).then(function(r){if(!r.ok)throw new Error(sym);return r.json()}).then(function(j){
   var x=j.chart.result[0],q=x.indicators.quote[0].close,p=[];
@@ -280,7 +281,7 @@ function loadAll(extra){
  var syms=state.all.map(function(o){return o.s}).concat(state.watch);if(extra)syms.push(extra);
  syms=syms.filter(function(s,i){return syms.indexOf(s)===i&&!isMan(s)});
  var bk=Object.keys(YB),jobs=syms.concat(bk.map(function(k){return YB[k]}));
- return Promise.all(jobs.map(yf)).then(function(R){
+ return Promise.all(jobs.map(function(j){return yfr(j,2)})).then(function(R){
   var cs={};R.forEach(function(r){var u=cur(r.cur);if(u!=="EUR")cs[u]=1});
   var cl=Object.keys(cs);
   return Promise.all([Promise.all(cl.map(function(u){return fxPrim(u)})),Promise.all(syms.map(yfi))]).then(function(w){return[R,cl,w[0],w[1]]})
@@ -600,7 +601,7 @@ function trender(){
   return'<div class="tg" data-s="'+esc(x.s)+'"><div style="min-width:0"><div class="nm" data-o="'+esc(x.s)+'">'+esc(x.i.name||x.s)+'</div><small>'+esc(x.s)+'<span class="tag">'+(x.own?"in portafoglio":"osservato")+'</span>'+(x.t!==null&&Math.abs(x.d)<=3?'<span class="near">vicino</span>':'')+'</small><div class="ln">'+ln+'</div></div>'+
    '<label class="ti"><input inputmode="decimal" enterkeyhint="done" autocomplete="off" aria-label="Target price di '+esc(x.s)+'" placeholder="Target" value="'+(x.t===null?"":fmt(x.t,2))+'" data-s="'+esc(x.s)+'"><span>'+esc(cs)+'</span></label></div>'};
  var sec=function(k,ti,nt){var a=G[k];return'<div class="tg-h"><h3>'+ti+'</h3><small>'+a.length+'</small></div>'+(a.length?a.map(row).join(""):'<p class="note" style="margin:4px 0">'+nt+'</p>')};
- $("tlist").innerHTML=L.length?sec("b","Prezzo sotto il target","Nessun titolo sotto il target.")+sec("a","Prezzo sopra il target","Nessun titolo sopra il target.")+sec("n","Senza target","Tutti i titoli hanno un target."):'<p class="note">Nessun titolo in questa vista.</p>'}
+ $("tlist").innerHTML=!REAL?'<p class="note">Prezzi non ancora caricati da Yahoo: riprovo in automatico. Appena arrivano vedi i confronti con i target.</p>':L.length?sec("b","Prezzo sotto il target","Nessun titolo sotto il target.")+sec("a","Prezzo sopra il target","Nessun titolo sopra il target.")+sec("n","Senza target","Tutti i titoli hanno un target."):'<p class="note">Nessun titolo in questa vista.</p>'}
 function openT(){openL("tgtv");trender();$("tgtv").scrollTop=0}
 $("tback").onclick=function(){closeL("tgtv")};
 $("tlist").addEventListener("change",function(e){var el=e.target;if(el.tagName!=="INPUT")return;var s=el.getAttribute("data-s"),v=el.value.trim();
@@ -907,9 +908,12 @@ $("imp").onchange=function(){var f=this.files[0];this.value="";if(!f)return;var 
  var fin=function(){save();refresh();toast("Importate "+x.rows.length+" operazioni",old)};
  if(!REAL){fin();return}
  loadAll().then(fin).catch(function(){state.lots=old;agg();alert("Importazione annullata: un ticker del file non è stato trovato su Yahoo.")})};rd.readAsText(f)};
-function bdg(){document.getElementById("bdg").textContent=REAL?"Yahoo · ritardo ~15 min":"Dati simulati";}
+function bdg(){document.getElementById("bdg").textContent=REAL?"Yahoo · ritardo ~15 min":"Dati non disponibili · riprovo…";}
+function tick(){loadAll().then(function(){bdg();refresh()}).catch(function(){bdg()})}
 loadAll().catch(function(){REAL=false}).then(function(){bdg();draw();
- setInterval(function(){if(REAL){loadAll().then(refresh).catch(function(){})}else{state.pos.forEach(function(o){live[o.s]=(live[o.s]||0)+(Math.random()-.5)*.0016});render()}},REAL?60000:3000)});
+ setInterval(function(){if(REAL)tick();else if(!state.pos.length)render()},60000);
+ setInterval(function(){if(!REAL)tick()},15000);
+ document.addEventListener("visibilitychange",function(){if(!document.hidden&&!REAL)tick()});window.addEventListener("online",function(){if(!REAL)tick()})});
 </script>
 </body>
 </html>
