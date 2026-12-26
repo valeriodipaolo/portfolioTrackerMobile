@@ -355,9 +355,9 @@ function rowHtml(r,V){
  var x=V?r.tpl:r.dpl,y=V?r.tp:r.dp,cx=cls(x),cy=cls(y),pb='<b class="'+cx+'">'+sgn(x)+eur(Math.abs(x))+'</b>';
  if(V)return'<div class="pos t" data-s="'+s+'">'+id+'<div class="r"><b>'+eur(r.v)+'</b>'+pb+'<small class="'+cy+'">'+pct(y)+'</small></div></div>';
  return'<div class="pos d" data-s="'+s+'">'+id+'<div class="sp">'+spark(r.sp,r.bs,cy,r.mo)+'</div><div class="r"><b>'+fmt(r.nat,2)+" "+r.cs+'</b>'+pb+'<span class="pc '+cy+'">'+pct(y)+'</span></div></div>'}
-function ghead(sec,V){var g=sec.g,v=0,pl=0,b0=0,cs=0;
- sec.rs.forEach(function(r){v+=r.v;if(r.man&&!state.cashR)return;pl+=V?r.tpl:r.dpl;b0+=r.b0;cs+=r.v-r.tpl});
- var pp=b0>1e-9?pl/b0*100:0,n=sec.rs.length,
+function ghead(sec,V){var g=sec.g,v=0,pl=0,b0=0,p0=0;
+ sec.rs.forEach(function(r){v+=r.v;if(r.man&&!state.cashR)return;pl+=V?r.tpl:r.dpl;b0+=r.b0;p0+=r.pl0});
+ var pp=b0>1e-9?p0/b0*100:0,n=sec.rs.length,
   ac=reo&&g.id?'<div class="ga"><button class="gb" data-act="mv" data-d="-1" data-g="'+g.id+'" aria-label="Sposta gruppo su">▲</button><button class="gb" data-act="mv" data-d="1" data-g="'+g.id+'" aria-label="Sposta gruppo giù">▼</button><button class="gb" data-act="ren" data-g="'+g.id+'">Rinomina</button><button class="gb" data-act="del" data-g="'+g.id+'">Elimina</button></div>':"";
  return'<div class="gh" data-g="'+g.id+'"><div class="gt"><span class="chev">'+(state.coll[g.id]?"▸":"▾")+'</span><div><b>'+esc(g.n)+'</b><small>'+n+(n===1?" titolo":" titoli")+'</small></div></div><div class="r">'+(V?'<b>'+eur(v)+'</b>':'')+'<b class="'+cls(pl)+'">'+sgn(pl)+eur(Math.abs(pl))+'</b><span class="pc '+cls(pp)+'">'+pct(pp)+'</span></div>'+ac+'</div>'}
 function listHtml(rows,V){
@@ -458,7 +458,7 @@ function bchips(){var el=document.getElementById("bms"),ks=Object.keys(BMS);el.i
   el.appendChild(b)})}
 function render(){
  var rg=pdRange(),eIdx=idxAtOrBefore(rg.to),sIdx=idxBefore(rg.from);
- var tv=0,plTot=0,baseTot=0,rows=[];
+ var tv=0,plTot=0,baseTot=0,eurTot=0,rows=[];
  state.all.forEach(function(o){
   var i=pi(o.s),man=isMan(o.s),lots=state.lots.filter(function(l){return l.s===o.s});
   var qStart=0,qEnd=0,netIn=0,buys=0,fr=rg.from,sI=sIdx,eI=eIdx;
@@ -479,13 +479,16 @@ function render(){
   var prof=v-vStart-netIn,base=vStart+buys,tp=base>1e-9?prof/base*100:0;
   // 1G: variazione sul prezzo nella valuta del titolo, come Yahoo (senza l'effetto del cambio)
   if(state.pd==="1G"&&!man&&REAL&&INFO[o.s]&&isFinite(i.pct)){var g1=1+i.pct/100,vs=qStart*endP;prof=vs*(1-1/g1)+(qEnd-qStart)*endP-netIn;base=vs/g1+buys;tp=base>1e-9?prof/base*100:0}
+  // TUTTO: importo = valore di oggi - euro effettivamente pagati (+ incassi delle vendite), cambio compreso
+  var amt=prof;
+  if(state.pd==="TUTTO"&&!man){amt=v;lots.forEach(function(l){if(!l.d||l.d<=rg.to)amt-=(l.k==="s"?-1:1)*l.q*l.c})}
   tv+=v;
-  if(!(man&&!state.cashR)){plTot+=prof;baseTot+=base}
-  rows.push({s:o.s,man:man,nm:i.name||o.s,mo:i.mkt,b0:base,sp:i.sp,bs:i.base,q:qEnd,v:v,nat:man?endP:i.nat,cs:i.cs,dp:tp,dpl:prof,tpl:prof,tp:tp})});
+  if(!(man&&!state.cashR)){plTot+=prof;baseTot+=base;eurTot+=amt}
+  rows.push({s:o.s,man:man,nm:i.name||o.s,mo:i.mkt,b0:base,pl0:prof,sp:i.sp,bs:i.base,q:qEnd,v:v,nat:man?endP:i.nat,cs:i.cs,dp:tp,dpl:amt,tpl:amt,tp:tp})});
  var pp=baseTot>1e-9?plTot/baseTot*100:0;PP=pp;
  document.getElementById("val").textContent=eur(tv);
  var sa=document.getElementById("spl"),sb=document.getElementById("spp");
- sa.textContent=sgn(plTot)+eur(Math.abs(plTot));sa.className="s "+cls(plTot);
+ sa.textContent=sgn(eurTot)+eur(Math.abs(eurTot));sa.className="s "+cls(eurTot);
  sb.textContent=pct(pp);sb.className="s "+cls(pp);
  document.getElementById("hdr").textContent="Posizioni · "+(state.pd==="CUSTOM"?dm(rg.from)+" – "+dm(rg.to):(PLBL[state.pd]||state.pd));
  document.getElementById("srt").textContent=state.sort==="r"?"Ordine: rendimento ↓":"Ordine: manuale";var rb2=document.getElementById("reo");rb2.hidden=state.sort==="r"&&state.layout!=="g";rb2.textContent=reo?"Fine":(state.layout==="g"?"Modifica":"Riordina");document.getElementById("lay").textContent=state.layout==="g"?"Vista: gruppi":"Vista: elenco";document.getElementById("ngr").hidden=state.layout!=="g";
@@ -673,10 +676,10 @@ function renderDetail(){
  var man=isMan(s),i=pi(s),p=price(s,N-1),v=valConv(o.q,p,i.cc),ul=v-o.q*o.c,up=o.c?(p/o.c-1)*100:0,r=a?a.r:0;
  $("dhead").innerHTML=man?'<div class="nm2">'+esc(state.man[s]||s)+'</div><small class="mut">Valore fisso · andamento non tracciato</small><div class="big">'+eur(v)+'</div>':'<div class="nm2">'+esc(i.name||s)+'</div><small class="mut">'+esc(s)+(opn(i.mkt)===null?"":" · "+mkd(i.mkt)+(opn(i.mkt)?"Mercato aperto":"Mercato chiuso"))+'</small><div class="big">'+fmt(i.nat,2)+" "+i.cs+' <span class="pc '+cls(i.pct)+'">'+pct(i.pct)+'</span></div>';
  var row=function(l,x,c){return'<div class="tot"><span>'+l+'</span><b class="s'+(c?" "+c:"")+'">'+x+'</b></div>'};
- var cc=i.cc||"EUR",u=cur(cc),k=kf(cc),G=FXS[u],ne=!man&&u!=="EUR"&&!!G&&G.k.length>0,F=ne?fxFor(u,s):null,an=0,fd="",rn=1;
- if(ne){an=avgNat(s,u,k,F);fd=G.k[G.k.length-1];rn=G.v[fd];if(an>0&&o.q>0){up=(i.nat/an-1)*100;ul=o.q*(i.nat-an)*k*rn}}
+ var cc=i.cc||"EUR",u=cur(cc),k=kf(cc),G=FXS[u],ne=!man&&u!=="EUR"&&!!G&&G.k.length>0,F=ne?fxFor(u,s):null,an=0,fd="",rn=1,tit=null;
+ if(ne){an=avgNat(s,u,k,F);fd=G.k[G.k.length-1];rn=G.v[fd];if(an>0&&o.q>0){up=(i.nat/an-1)*100;tit=o.q*(i.nat-an)*k*rn}}
  var row2=function(l,x){return'<div class="tot"><span>'+l+'</span><b class="s sm">'+x+'</b></div>'};
-  $("dsum").innerHTML=man?row("Importo",eur(v)):row("Valore",eur(v))+row("Quantità","x"+qf(o.q))+(ne?row2("Prezzo medio",eur(o.c)+" ("+fmt(an,2)+" "+i.cs+")")+row2("Prezzo attuale",eur(p)+" ("+fmt(i.nat,2)+" "+i.cs+")"):row("Prezzo medio",eur(o.c)))+(o.q>0?row("Investito",eur(o.q*o.c)):"")+row("Profitto/perdita",sgn(ul)+eur(Math.abs(ul)),cls(ul))+row("Variazione",pct(up),cls(ul))+(Math.abs(r)>=.005?row("Profitto realizzato",sgn(r)+eur(Math.abs(r)),cls(r)):"");
+  $("dsum").innerHTML=man?row("Importo",eur(v)):row("Valore",eur(v))+row("Quantità","x"+qf(o.q))+(ne?row2("Prezzo medio",eur(o.c)+" ("+fmt(an,2)+" "+i.cs+")")+row2("Prezzo attuale",eur(p)+" ("+fmt(i.nat,2)+" "+i.cs+")"):row("Prezzo medio",eur(o.c)))+(o.q>0?row("Investito",eur(o.q*o.c)):"")+row("Profitto/perdita",sgn(ul)+eur(Math.abs(ul)),cls(ul))+(tit===null?"":row2("di cui titolo",sgn(tit)+eur(Math.abs(tit)))+row2("di cui cambio",sgn(ul-tit)+eur(Math.abs(ul-tit))))+row(tit===null?"Variazione":"Variazione in "+i.cs,pct(up),cls(up))+(Math.abs(r)>=.005?row("Profitto realizzato",sgn(r)+eur(Math.abs(r)),cls(r)):"");
  var gs=$("dgrp"),sg=state.groups.map(function(g){return g.id+g.n}).join("|");if(dv.gs!==sg||dv.g2!==s){gs.innerHTML='<option value="">Nessun gruppo</option>'+state.groups.map(function(g){return'<option value="'+g.id+'">'+esc(g.n)+'</option>'}).join("")+'<option value="__new">+ Nuovo gruppo…</option>';dv.gs=sg;dv.g2=s}gs.value=gid(s);
  var ix=state.lots.map(function(l,j){return{l:l,j:j}}).filter(function(x){return x.l.s===s}).sort(function(a,b){return(b.l.d||"").localeCompare(a.l.d||"")||b.j-a.j});
  $("dops").innerHTML=ix.map(function(x){var l=x.l;return'<div class="op" data-i="'+x.j+'"><div><b>'+(l.k==="s"?(man?"Prelievo":"Vendita"):(man?"Versamento":"Acquisto"))+'</b><small>'+(l.d?dmy(l.d):"Data non indicata")+(ne&&F?" · cambio "+r4(rateAt(u,l.d||"0000-00-00",F)):"")+'</small></div>'+(man?'<div></div><div class="r">'+eur(l.q)+'</div>':'<div class="r">x'+qf(l.q)+'</div><div class="r">'+eur(l.c)+(ne&&F?'<small>'+fmt(l.c/rateAt(u,l.d||"0000-00-00",F)/k,2)+' '+i.cs+'</small>':'')+'</div>')+'</div>'}).join("");
